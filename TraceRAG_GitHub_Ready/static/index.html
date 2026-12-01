@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>TraceRAG — Document Chatbot (k=3)</title>
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            canvas: '#090a0d',
+            surface: '#111317',
+            surfaceHover: '#171a20',
+            borderMuted: '#1f232b',
+            borderSubtle: '#2a2f3a',
+            accent: '#38bdf8'
+          }
+        }
+      }
+    }
+  </script>
+  <!-- Custom Stylesheet -->
+  <link rel="stylesheet" href="/static/css/custom.css">
+</head>
+<body class="bg-[#090a0d] text-zinc-200 min-h-screen flex flex-col antialiased selection:bg-sky-500/20 selection:text-sky-200">
+
+  <!-- Top Navigation Bar -->
+  <header class="border-b border-borderMuted bg-surface/90 backdrop-blur-md sticky top-0 z-40 px-4 sm:px-6 h-14 flex items-center justify-between">
+    <!-- Brand / Status -->
+    <div class="flex items-center gap-3">
+      <div class="flex items-center gap-2">
+        <div class="w-7 h-7 rounded-lg bg-sky-500/10 border border-sky-500/30 flex items-center justify-center font-mono font-bold text-xs text-sky-400">
+          TR
+        </div>
+        <div class="flex items-baseline gap-2">
+          <span class="text-sm font-semibold tracking-tight text-white">TraceRAG</span>
+          <span class="px-1.5 py-0.5 rounded bg-zinc-800/80 border border-zinc-700/60 font-mono text-[10px] text-zinc-400 font-medium">k=3</span>
+        </div>
+      </div>
+
+      <div class="h-4 w-px bg-zinc-800"></div>
+
+      <!-- Live Model Pill -->
+      <div id="modelPill" onclick="App.openSettingsModal()" class="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-zinc-900 border border-zinc-800 cursor-pointer hover:border-zinc-700 transition-colors text-[11px] font-mono text-zinc-400" title="Click to configure Gemini API Key & Model">
+        <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+        <span id="modelNameText">Gemini 3.8 Flash</span>
+      </div>
+    </div>
+
+    <!-- Header Actions -->
+    <div class="flex items-center gap-2">
+      <!-- Files Drawer Trigger -->
+      <button onclick="App.toggleFilesDrawer()" class="px-3 py-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 hover:border-zinc-700 text-xs font-mono text-zinc-300 transition-colors flex items-center gap-2" title="Manage uploaded documents">
+        <svg class="w-3.5 h-3.5 text-zinc-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"></path></svg>
+        <span id="filesCountBtn">Files (0)</span>
+      </button>
+
+      <!-- Load Samples Button -->
+      <button onclick="App.loadSampleDataset()" class="hidden sm:flex px-3 py-1.5 rounded-lg bg-zinc-800/80 hover:bg-zinc-700 text-zinc-200 border border-zinc-700 text-xs font-mono transition-colors items-center gap-1.5" title="Quick load sample conflict documents">
+        <svg class="w-3.5 h-3.5 text-sky-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>
+        <span>Sample Docs</span>
+      </button>
+
+      <!-- Clear Chat Button -->
+      <button onclick="App.clearChat()" class="p-1.5 rounded-lg text-zinc-500 hover:text-zinc-300 hover:bg-zinc-900 transition-colors" title="Clear conversation">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+      </button>
+
+      <!-- Settings Button -->
+      <button onclick="App.openSettingsModal()" class="p-1.5 rounded-lg text-zinc-500 hover:text-zinc-300 hover:bg-zinc-900 transition-colors" title="API Key & Settings">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Chat Container -->
+  <main class="flex-1 flex flex-col w-full max-w-4xl mx-auto px-4 sm:px-6 relative pb-28">
+
+    <!-- Chat Messages Stream -->
+    <div id="chatMessages" class="flex-1 py-6 space-y-6 overflow-y-auto">
+
+      <!-- Empty State / Welcome Screen -->
+      <div id="welcomeState" class="py-12 sm:py-16 text-center max-w-lg mx-auto space-y-6">
+        <div class="w-12 h-12 rounded-2xl bg-sky-500/10 border border-sky-500/20 flex items-center justify-center mx-auto text-sky-400">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z"></path></svg>
+        </div>
+
+        <div>
+          <h1 class="text-xl font-semibold text-white tracking-tight">Chat with your documents</h1>
+          <p class="text-xs text-zinc-400 mt-1.5 leading-relaxed">
+            Upload PDFs, text, or markdown files and ask anything. Answers are grounded with strict citations from the top 3 chunks (k=3).
+          </p>
+        </div>
+
+        <!-- Quick Upload Drop Box in Welcome Screen -->
+        <div id="welcomeDropZone" class="border border-dashed border-zinc-700/80 hover:border-sky-500/50 rounded-xl p-6 text-center cursor-pointer transition-all bg-surface/50 hover:bg-surface group">
+          <input type="file" id="welcomeFileInput" multiple accept=".pdf,.txt,.md,.markdown" class="hidden">
+          <div class="flex flex-col items-center gap-2">
+            <svg class="w-6 h-6 text-zinc-500 group-hover:text-sky-400 transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"></path></svg>
+            <div class="text-xs font-mono text-zinc-300">
+              <span class="text-sky-400 font-semibold underline underline-offset-2">Click to upload</span> or drag and drop files
+            </div>
+            <p class="text-[11px] text-zinc-500 font-mono">PDF, TXT, MD supported</p>
+          </div>
+        </div>
+
+        <!-- Suggestion Question Chips -->
+        <div class="pt-2">
+          <p class="text-[11px] font-mono text-zinc-500 uppercase tracking-wider mb-2.5">Try an example question:</p>
+          <div class="flex flex-wrap justify-center gap-2">
+            <button onclick="App.askSuggestedQuestion('What is the remote work policy in 2024?')" class="px-3 py-1.5 rounded-full bg-zinc-900/80 hover:bg-zinc-800 border border-zinc-800 hover:border-zinc-700 text-xs text-zinc-300 transition-colors">
+              Remote work policy in 2024
+            </button>
+            <button onclick="App.askSuggestedQuestion('Compare the 2023 vs 2024 attendance guidelines.')" class="px-3 py-1.5 rounded-full bg-zinc-900/80 hover:bg-zinc-800 border border-zinc-800 hover:border-zinc-700 text-xs text-zinc-300 transition-colors">
+              Compare 2023 vs 2024 attendance
+            </button>
+            <button onclick="App.askSuggestedQuestion('What was the audited Q3 revenue and operating income?')" class="px-3 py-1.5 rounded-full bg-zinc-900/80 hover:bg-zinc-800 border border-zinc-800 hover:border-zinc-700 text-xs text-zinc-300 transition-colors">
+              Audited Q3 revenue figures
+            </button>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+  </main>
+
+  <!-- Sticky Bottom Chat Input Bar -->
+  <div class="fixed bottom-0 left-0 right-0 z-30 bg-gradient-to-t from-[#090a0d] via-[#090a0d]/95 to-transparent pt-6 pb-4 px-4 sm:px-6">
+    <div class="max-w-4xl mx-auto">
+      
+      <!-- Uploading Banner / Status Indicator -->
+      <div id="uploadingBanner" class="hidden mb-2 px-3 py-1.5 rounded-lg bg-sky-500/10 border border-sky-500/30 text-[11px] font-mono text-sky-300 flex items-center justify-between">
+        <span class="flex items-center gap-2">
+          <svg class="w-3.5 h-3.5 animate-spin" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path></svg>
+          <span id="uploadingText">Indexing documents...</span>
+        </span>
+      </div>
+
+      <!-- Input Capsule -->
+      <div class="bg-surface border border-borderSubtle focus-within:border-sky-500/50 rounded-2xl p-2 shadow-2xl transition-all">
+        <div class="flex items-end gap-2">
+          
+          <!-- Hidden File Input -->
+          <input type="file" id="chatFileInput" multiple accept=".pdf,.txt,.md,.markdown" class="hidden">
+          
+          <!-- Attach File Button -->
+          <button type="button" onclick="document.getElementById('chatFileInput').click()" class="p-2.5 rounded-xl text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/80 transition-colors flex-shrink-0" title="Attach documents (PDF, TXT, MD)">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13"></path></svg>
+          </button>
+
+          <!-- Query Textarea -->
+          <textarea
+            id="chatInput"
+            rows="1"
+            placeholder="Ask a question about your documents... (Enter to send, Shift+Enter for new line)"
+            class="flex-1 bg-transparent text-sm text-zinc-100 placeholder-zinc-500 focus:outline-none resize-none py-2.5 px-1 max-h-36 font-sans"
+          ></textarea>
+
+          <!-- Send Button -->
+          <button
+            id="sendBtn"
+            onclick="App.handleSend()"
+            class="p-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-zinc-950 font-semibold transition-all disabled:opacity-40 disabled:cursor-not-allowed flex-shrink-0"
+            title="Send message"
+          >
+            <svg id="sendIcon" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 12h14m-7-7l7 7-7 7"></path></svg>
+            <svg id="loadingSpinner" class="w-4 h-4 animate-spin hidden text-zinc-950" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path></svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Quick Hint Bar -->
+      <div class="flex items-center justify-between text-[11px] font-mono text-zinc-500 px-3 pt-2">
+        <span id="inputStatusText">Ready • k=3 Hybrid Retrieval</span>
+        <span class="hidden sm:inline">Press Enter to send</span>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- Slide-Over Drawer: Document Inventory -->
+  <div id="filesDrawer" class="fixed inset-0 z-50 overflow-hidden hidden" aria-labelledby="slide-over-title" role="dialog" aria-modal="true">
+    <div class="absolute inset-0 bg-black/60 backdrop-blur-sm transition-opacity" onclick="App.toggleFilesDrawer()"></div>
+    <div class="fixed inset-y-0 right-0 max-w-full flex pl-10">
+      <div class="w-screen max-w-md bg-surface border-l border-borderMuted p-6 flex flex-col shadow-2xl">
+        
+        <div class="flex items-center justify-between pb-4 border-b border-borderMuted">
+          <div>
+            <h2 class="text-sm font-semibold text-white">Indexed Documents</h2>
+            <p class="text-xs text-zinc-400 mt-0.5" id="drawerDocSummary">0 documents in knowledge base</p>
+          </div>
+          <button onclick="App.toggleFilesDrawer()" class="p-1 rounded-lg text-zinc-500 hover:text-zinc-200">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+          </button>
+        </div>
+
+        <!-- Add Files Button in Drawer -->
+        <div class="pt-4">
+          <button onclick="document.getElementById('chatFileInput').click()" class="w-full py-2.5 px-3 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 hover:border-zinc-600 text-xs font-mono text-zinc-200 transition-colors flex items-center justify-center gap-2">
+            <svg class="w-4 h-4 text-sky-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
+            <span>Upload New Documents (PDF/TXT/MD)</span>
+          </button>
+        </div>
+
+        <!-- Documents List -->
+        <div id="drawerDocumentsList" class="flex-1 overflow-y-auto py-4 space-y-2">
+          <!-- Populated dynamically -->
+        </div>
+
+        <!-- Drawer Footer -->
+        <div class="pt-4 border-t border-borderMuted flex items-center justify-between">
+          <button onclick="App.clearAllDocuments()" class="text-xs font-mono text-rose-400 hover:text-rose-300">
+            Clear all documents
+          </button>
+          <button onclick="App.loadSampleDataset()" class="text-xs font-mono text-sky-400 hover:text-sky-300">
+            Reload samples
+          </button>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- Settings Modal -->
+  <div id="settingsModal" class="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm hidden p-4">
+    <div class="bg-surface border border-borderSubtle rounded-2xl w-full max-w-md p-6 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between pb-3 border-b border-borderMuted">
+        <h3 class="text-sm font-semibold text-white">Settings & Gemini Model</h3>
+        <button onclick="App.closeSettingsModal()" class="p-1 rounded text-zinc-500 hover:text-white">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+        </button>
+      </div>
+
+      <div class="space-y-3 font-mono text-xs">
+        <div>
+          <label class="block text-zinc-400 mb-1">Gemini API Key</label>
+          <input type="password" id="apiKeyInput" placeholder="AIzaSy... (leave blank for local simulator)" class="w-full bg-zinc-900 border border-zinc-800 rounded-lg p-2.5 text-zinc-200 focus:outline-none focus:border-sky-500">
+        </div>
+
+        <div>
+          <label class="block text-zinc-400 mb-1">Model Selection</label>
+          <select id="modalModelSelector" class="w-full bg-zinc-900 border border-zinc-800 rounded-lg p-2.5 text-zinc-200 focus:outline-none focus:border-sky-500">
+            <option value="gemini-2.5-flash" selected>gemini-2.5-flash (Recommended Fast)</option>
+            <option value="gemini-2.0-flash">gemini-2.0-flash (Ultra Fast)</option>
+            <option value="gemini-1.5-flash">gemini-1.5-flash (Standard)</option>
+            <option value="gemini-3.8-flash">gemini-3.8-flash (Auto-failover to 2.5-flash)</option>
+          </select>
+        </div>
+
+        <div id="keyTestResult" class="hidden p-2.5 rounded bg-zinc-900 border border-zinc-800 text-[11px]"></div>
+      </div>
+
+      <div class="flex items-center justify-end gap-2 pt-3 border-t border-borderMuted">
+        <button onclick="App.testApiKey()" class="px-3 py-2 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-xs font-mono text-zinc-300">
+          Test Key
+        </button>
+        <button onclick="App.saveSettings()" class="px-4 py-2 rounded-lg bg-sky-500 hover:bg-sky-400 text-xs font-semibold text-zinc-950 font-mono">
+          Save Settings
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Fullscreen Drag & Drop Overlay -->
+  <div id="dragDropOverlay" class="fixed inset-0 z-50 bg-sky-950/80 backdrop-blur-sm border-4 border-dashed border-sky-400 flex flex-col items-center justify-center pointer-events-none hidden transition-all">
+    <div class="w-16 h-16 rounded-2xl bg-sky-500/20 border border-sky-400 flex items-center justify-center text-sky-300 mb-4 animate-bounce">
+      <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"></path></svg>
+    </div>
+    <h2 class="text-xl font-bold text-white tracking-tight">Drop files to index</h2>
+    <p class="text-sm font-mono text-sky-200 mt-1">Accepts PDF, TXT, and Markdown files</p>
+  </div>
+
+  <!-- Toast Notification Container -->
+  <div id="toastContainer" class="fixed top-16 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- JavaScript Modules -->
+  <script src="/static/js/components.js"></script>
+  <script src="/static/js/app.js"></script>
+</body>
+</html>

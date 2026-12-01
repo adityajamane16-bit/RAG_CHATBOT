@@ -1,0 +1,21 @@
+CONFIDENTIAL - INTERNAL DRAFT ONLY
+QUARTERLY FINANCIAL PERFORMANCE REPORT - Q3 (PRELIMINARY DRAFT)
+Date: October 12, 2024
+Prepared by: Corporate FP&A Team
+
+EXECUTIVE HIGHLIGHTS (PRE-AUDIT ESTIMATES):
+1. Gross Revenue:
+   Preliminary calculations indicate Q3 gross revenue reached $14.2 Million, representing a 12% YoY increase.
+   Note: Final revenue recognition adjustments for overseas enterprise contracts remain pending auditor sign-off.
+
+2. Operating Margin & Profitability:
+   Preliminary operating margin stands at 18.5%, impacted by upfront supply chain inventory retooling.
+
+3. Engineering Headcount:
+   As of the close of Q3, the global technical engineering organization comprises 240 full-time engineers.
+
+4. Research & Development (R&D) Expenditure:
+   Total R&D spend for the quarter was recorded at $3.8 Million, heavily allocated to cloud GPU cluster leasing.
+
+DISCLAIMER:
+These figures are un-audited preliminary internal forecasts and subject to material revision upon external audit finalization.
